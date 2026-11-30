@@ -167,7 +167,7 @@ def collect(tickers, hours, market=False):
     return dedupe(items), errors
 
 
-TZ = dt.timezone(dt.timedelta(hours=8))  # 显示用时区（台北/北京时间）
+TZ = dt.timezone(dt.timedelta(hours=8))  # 顯示用時區（臺北/北京時間）
 
 
 def fmt_time(d):
@@ -231,14 +231,14 @@ const imp=document.getElementById('imp').checked;li.style.display=(ok&&(!imp||+l
 
 def main():
     ap = argparse.ArgumentParser(description="美股消息收集器 MVP")
-    ap.add_argument("tickers", nargs="*", help="股票代码，如 AAPL NVDA；留空 = 大盘新闻")
-    ap.add_argument("--hours", type=int, default=72, help="只保留最近 N 小时 (默认 72)")
-    ap.add_argument("--limit", type=int, default=50, help="终端最多显示条数 (默认 50)")
-    ap.add_argument("--html", default="news.html", help="HTML 输出路径 (默认 news.html，空字符串 = 不生成)")
-    ap.add_argument("--market", action="store_true", help="指定代码时也附带大盘新闻")
-    ap.add_argument("--tickers-file", help="从文件读取代码（每行一个，# 开头为注释）")
+    ap.add_argument("tickers", nargs="*", help="股票代號，如 AAPL NVDA；留空 = 大盤新聞")
+    ap.add_argument("--hours", type=int, default=72, help="只保留最近 N 小時 (預設 72)")
+    ap.add_argument("--limit", type=int, default=50, help="終端機最多顯示條數 (預設 50)")
+    ap.add_argument("--html", default="news.html", help="HTML 輸出路徑 (預設 news.html，空字串 = 不生成)")
+    ap.add_argument("--market", action="store_true", help="指定代號時也附帶大盤新聞")
+    ap.add_argument("--tickers-file", help="從檔案讀取代號（每行一個，# 開頭為註釋）")
     ap.add_argument("--zh", action="store_true", help="篩選並翻譯成繁體中文（有 ANTHROPIC_API_KEY 用 Claude，否則免費翻譯）")
-    ap.add_argument("--open", action="store_true", help="生成后用浏览器打开")
+    ap.add_argument("--open", action="store_true", help="生成後用瀏覽器打開")
     a = ap.parse_args()
     tickers = list(a.tickers)
     if a.tickers_file:
@@ -259,7 +259,7 @@ def main():
     print_cli(items, a.limit)
     print(f"\n共 {len(items)} 條")
     for e in errors:
-        print("! 来源失败:", e, file=sys.stderr)
+        print("! 來源失敗:", e, file=sys.stderr)
     if a.html:
         Path(a.html).parent.mkdir(parents=True, exist_ok=True)
         write_html(items, a.html, tickers, errors)
