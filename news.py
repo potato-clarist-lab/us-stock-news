@@ -177,7 +177,10 @@ def fmt_time(d):
 def print_cli(items, limit):
     for it in items[:limit]:
         tk = ",".join(sorted(it["tickers"]))
-        print(f"[{fmt_time(it['published'])}] {tk:<10} {it['title']}")
+        stars = "★" * it.get("importance", 0)
+        print(f"[{fmt_time(it['published'])}] {tk:<10} {stars} {it.get('title_zh') or it['title']}")
+        if it.get("summary_zh"):
+            print(f"    {it['summary_zh']}")
         print(f"    {it['publisher']} · {it['source']}  {it['link']}")
 
 
@@ -187,17 +190,20 @@ def write_html(items, path, tickers, errors):
         tk = " ".join(f'<span class="tk">{html.escape(t)}</span>' for t in sorted(it["tickers"]))
         cls = "sec" if it["source"] == "SEC EDGAR" else ""
         rows.append(
-            f'<li class="{cls}" data-t="{html.escape(" ".join(it["tickers"]))}">'
+            f'<li class="{cls}" data-t="{html.escape(" ".join(it["tickers"]))}" data-i="{it.get("importance", 0)}">'
             f'<div class="meta">{fmt_time(it["published"])} {tk} '
-            f'<span class="pub">{html.escape(it["publisher"])} · {html.escape(it["source"])}</span></div>'
-            f'<a href="{html.escape(it["link"])}" target="_blank" rel="noopener">{html.escape(it["title"])}</a>'
-            + (f'<p>{html.escape(it["summary"])}</p>' if it["summary"] and it["source"] != "Google News" else "")
+            + (f'<span class="star">{"★" * it["importance"]}</span> ' if it.get("importance") else "")
+            + f'<span class="pub">{html.escape(it["publisher"])} · {html.escape(it["source"])}</span></div>'
+            f'<a href="{html.escape(it["link"])}" target="_blank" rel="noopener">{html.escape(it.get("title_zh") or it["title"])}</a>'
+            + (f'<p class="zh">{html.escape(it["summary_zh"])}</p>' if it.get("summary_zh") else "")
+            + (f'<p class="en">{html.escape(it["title"])}</p>' if it.get("title_zh") and it["title_zh"] != it["title"]
+               else (f'<p>{html.escape(it["summary"])}</p>' if it["summary"] and it["source"] != "Google News" else ""))
             + "</li>")
     tabs = list(tickers or []) + (["MARKET"] if any("MARKET" in i["tickers"] for i in items) and tickers else [])
     buttons = "".join(f'<button onclick="f(\'{html.escape(t)}\')">{html.escape(t)}</button>' for t in tabs)
-    err = ("<p class='err'>部分来源失败: " + html.escape("; ".join(errors)) + "</p>") if errors else ""
+    err = ("<p class='err'>部分來源失敗: " + html.escape("; ".join(errors)) + "</p>") if errors else ""
     now = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).strftime("%Y-%m-%d %H:%M") + " (UTC+8)"
-    doc = f"""<!doctype html><html lang="zh"><head><meta charset="utf-8">
+    doc = f"""<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>美股消息</title>
 <style>
 :root{{--bg:#fff;--fg:#1a1a1a;--mut:#666;--line:#e5e5e5;--acc:#0b63ce;--sec:#fff6e0}}
@@ -208,17 +214,18 @@ main{{max-width:860px;margin:0 auto;padding:16px}}h1{{font-size:22px;margin:8px 
 li{{padding:10px 8px;border-bottom:1px solid var(--line)}}li.sec{{background:var(--sec)}}
 a{{color:var(--acc);text-decoration:none;font-weight:600}}a:hover{{text-decoration:underline}}
 .meta{{font-size:12px;color:var(--mut)}}.tk{{background:var(--line);border-radius:4px;padding:0 5px;margin-right:2px;color:var(--fg)}}
-p{{margin:4px 0 0;font-size:13px;color:var(--mut)}}.err{{color:#c33}}
+p{{margin:4px 0 0;font-size:13px;color:var(--mut)}}p.zh{{color:var(--fg)}}p.en{{font-size:12px}}.star{{color:#e0a100}}.err{{color:#c33}}
 button{{margin:2px;padding:4px 10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:6px;cursor:pointer}}
 input{{padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);width:200px}}
 </style></head><body><main>
-<h1>美股消息收集器</h1><div class="sub">更新于 {now} · 共 {len(items)} 条（已去重） · 黄色 = SEC 公告</div>
+<h1>美股消息收集器</h1><div class="sub">更新於 {now} · 共 {len(items)} 條 · 黃色 = SEC 公告</div>
 <div style="margin:10px 0"><button onclick="f('')">全部</button>{buttons}
-<input id="q" placeholder="关键词过滤…" oninput="f(cur)"></div>{err}
+<label style="margin:0 8px;font-size:13px"><input type="checkbox" id="imp" onchange="f(cur)" style="width:auto"> 只看重要 (★4+)</label>
+<input id="q" placeholder="關鍵詞過濾…" oninput="f(cur)"></div>{err}
 <ul id="l">{''.join(rows)}</ul></main>
 <script>let cur='';function f(t){{cur=t;const q=document.getElementById('q').value.toLowerCase();
 document.querySelectorAll('#l li').forEach(li=>{{const ok=(!t||li.dataset.t.split(' ').includes(t))&&(!q||li.textContent.toLowerCase().includes(q));
-li.style.display=ok?'':'none'}})}}</script></body></html>"""
+const imp=document.getElementById('imp').checked;li.style.display=(ok&&(!imp||+li.dataset.i>=4))?'':'none'}})}}</script></body></html>"""
     Path(path).write_text(doc, encoding="utf-8")
 
 
@@ -230,6 +237,7 @@ def main():
     ap.add_argument("--html", default="news.html", help="HTML 输出路径 (默认 news.html，空字符串 = 不生成)")
     ap.add_argument("--market", action="store_true", help="指定代码时也附带大盘新闻")
     ap.add_argument("--tickers-file", help="从文件读取代码（每行一个，# 开头为注释）")
+    ap.add_argument("--zh", action="store_true", help="篩選並翻譯成繁體中文（有 ANTHROPIC_API_KEY 用 Claude，否則免費翻譯）")
     ap.add_argument("--open", action="store_true", help="生成后用浏览器打开")
     a = ap.parse_args()
     tickers = list(a.tickers)
@@ -242,8 +250,14 @@ def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # Windows console
     items, errors = collect(tickers, a.hours, a.market)
+    if a.zh:
+        import zh
+        n = len(items)
+        items = zh.process(items)
+        items.sort(key=lambda x: x["published"] or dt.datetime.min.replace(tzinfo=dt.timezone.utc), reverse=True)
+        print(f"篩選後 {len(items)} / {n} 條", file=sys.stderr)
     print_cli(items, a.limit)
-    print(f"\n共 {len(items)} 条（已去重）")
+    print(f"\n共 {len(items)} 條")
     for e in errors:
         print("! 来源失败:", e, file=sys.stderr)
     if a.html:

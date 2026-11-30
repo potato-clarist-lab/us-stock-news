@@ -24,10 +24,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Collect news
+      - run: pip install "anthropic>=2.14,<3"
+      - name: Collect, filter and translate news
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
-        run: python news.py --tickers-file tickers.txt --market --hours 72 --limit 20 --html site/index.html
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL }}
+        run: python news.py --tickers-file tickers.txt --market --hours 72 --limit 20 --zh --html site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

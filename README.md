@@ -29,3 +29,8 @@ SEC 要求自动化请求带联系方式：把 `news.py` 顶部 `USER_AGENT` 里
 2. 仓库 Settings → Pages → Source 选 “GitHub Actions”。
 3. Settings → Secrets and variables → Actions，新增 `SEC_CONTACT` = 你的邮箱。
 4. 改 `tickers.txt` 增减股票，推送后自动重新生成。网页地址：`https://<用户名>.github.io/<仓库名>/`
+
+## 篩選 + 繁體中文翻譯（`--zh`）
+- 有 `ANTHROPIC_API_KEY`：用 Claude 篩出重要新聞、翻譯標題、寫一句中文摘要、標 1–5 顆星重要度。在 GitHub 仓库 Secrets 加 `ANTHROPIC_API_KEY` 即可。
+  想換模型（例如更便宜的 `claude-haiku-5-5`）：Settings → Secrets and variables → Actions → Variables，新增 `CLAUDE_MODEL`。
+- 沒有金鑰：自動改用規則過濾清單文/推廣文 + 免費 Google 翻譯標題（沒有摘要和星級）。
