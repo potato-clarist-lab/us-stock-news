@@ -108,26 +108,41 @@ def translate(text, target="zh-TW"):
     url = ("https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=" + target
            + "&dt=t&q=" + urllib.parse.quote(text))
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=15) as r:
+    with urllib.request.urlopen(req, timeout=20) as r:
         data = json.loads(r.read().decode("utf-8"))
     return "".join(seg[0] for seg in data[0] if seg and seg[0])
+
+
+def _translate_many(titles):
+    """Translate several titles in one request (newline-joined); fall back to one by one."""
+    out = translate("\n".join(titles)).split("\n")
+    if len(out) == len(titles):
+        return [o.strip() for o in out]
+    return [translate(t) for t in titles]
 
 
 def free(items):
     kept = [it for it in items
             if it["source"] == "SEC EDGAR" or not (NOISE.search(it["title"]) or NOISE.search(it["publisher"]))]
+    chunks = [kept[i:i + 25] for i in range(0, len(kept), 25)]
+    errors = []
 
-    def one(it):
+    def run(chunk):
         try:
-            it["title_zh"] = translate(it["title"])
-        except Exception:
-            it["title_zh"] = it["title"]
+            for it, zh_t in zip(chunk, _translate_many([it["title"] for it in chunk])):
+                it["title_zh"] = zh_t or it["title"]
+        except Exception as e:
+            errors.append(repr(e))
+
+    with cf.ThreadPoolExecutor(max_workers=3) as ex:
+        list(ex.map(run, chunks))
+    if errors:
+        print(f"! 免費翻譯失敗 {len(errors)}/{len(chunks)} 批，例如: {errors[0]}", file=sys.stderr)
+    for it in kept:
+        it.setdefault("title_zh", it["title"])
         it.setdefault("summary_zh", "")
         it.setdefault("importance", 0)
-        return it
-
-    with cf.ThreadPoolExecutor(max_workers=8) as ex:
-        return list(ex.map(one, kept))
+    return kept
 
 
 def process(items):
